@@ -67,6 +67,15 @@ describe('ctxlock init --pr', { timeout: 60_000 }, () => {
     expect(call!.stdin).toContain('L1-hidden-unicode');
   });
 
+  it('a relative --gh path is taken from where ctxlock runs, not from the repository', async () => {
+    const { dir, log } = await withOrigin();
+
+    const { stdout } = await cli('init', dir, '--pr', '--gh', 'tests/helpers/fake-gh.mjs');
+
+    expect(stdout).toContain('Opened the onboarding pull request: https://github.com/acme/app/pull/7');
+    expect(existsSync(log)).toBe(true);
+  });
+
   it('with gh missing or failing, the branch is still pushed, and the exit is 0', async () => {
     const missing = await withOrigin();
     const gone = await cli('init', missing.dir, '--pr', '--gh', join(tempDir(), 'no-gh'));

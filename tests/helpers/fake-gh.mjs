@@ -1,4 +1,4 @@
-// A stand-in for `gh issue list|create|edit`. It logs each call, with its stdin, to FAKE_GH_LOG, and acts
+// A stand-in for `gh issue list|create|edit` and `gh pr create`. It logs each call, with its stdin, to FAKE_GH_LOG, and acts
 // as the JSON in FAKE_GH_SCENARIO says: `issues` is what `issue list` returns, and `fail` makes every call
 // fail as gh does when it is not logged in.
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -16,3 +16,4 @@ const repo = argv[argv.indexOf('-R') + 1];
 const listed = argv.includes('--search') && scenario.searched ? scenario.searched : scenario.issues;
 if (argv[0] === 'issue' && argv[1] === 'list') process.stdout.write(JSON.stringify(listed ?? []));
 if (argv[0] === 'issue' && argv[1] === 'create') process.stdout.write(`https://github.com/${repo}/issues/${scenario.next ?? 7}\n`);
+if (argv[0] === 'pr' && argv[1] === 'create') process.stdout.write(`https://github.com/acme/app/pull/${scenario.next ?? 7}\n`);

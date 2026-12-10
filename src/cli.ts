@@ -437,7 +437,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
           '',
           summary(scan.findings, 'markdown'),
         ].join('\n');
-        const { url, opened } = await openOnboarding(top, at, files, body, [opts.gh ?? 'gh']);
+        const { url, opened } = await openOnboarding(top, at, files, body, [opts.gh === undefined ? 'gh' : /[\\/]/.test(opts.gh) ? resolve(opts.gh) : opts.gh]);
         if (opened) io.stdout(`Opened the onboarding pull request: ${url}\n`);
         else io.stdout(`Branch ${BRANCH} pushed.${url ? ` Open the pull request: ${url}` : ''}\n`);
         return;
