@@ -120,6 +120,16 @@ describe('ctxlock init --pr', { timeout: 60_000 }, () => {
     expect(refs(configured.origin)).toBe(before);
   });
 
+  it('a branch whose name only ends in ctxlock/onboarding is not ours', async () => {
+    const { dir, origin } = await withOrigin();
+    git(origin, 'branch', 'x/ctxlock/onboarding', 'main');
+
+    const { code } = await cli('init', dir, '--pr', '--gh', GH);
+
+    expect(code).toBe(0);
+    expect(refs(origin)).toContain('refs/heads/ctxlock/onboarding ');
+  });
+
   it('a workflow already on the base is left out of the commit and named in the body', async () => {
     const { dir, origin, log } = await withOrigin({ 'AGENTS.md': 'x\n', '.github/workflows/ctxlock.yml': 'name: mine\n' });
 
