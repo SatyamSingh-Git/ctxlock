@@ -33,6 +33,21 @@ describe('inferConfig', () => {
     expect(text).toContain('# 1 context file, e.g. Examples/demo/CLAUDE.md');
   });
 
+  it('with every context file in a fixture folder, only the ignore is written, and it parses', async () => {
+    const text = await infer({ 'tests/fixtures/AGENTS.md': 'a', 'tests/fixtures/app/CLAUDE.md': 'b' });
+
+    expect((await parsed(text)).lint.ignore).toEqual(['tests/**']);
+    expect(text).not.toContain('harnesses:');
+  });
+
+  it('an owner suggestion for a path with spaces and a # parses once uncommented', async () => {
+    const path = 'docs/My Rules #1/AGENTS.md';
+    const text = await infer({ 'AGENTS.md': 'x', [path]: 'y' }, async ([p]) => (p === path ? ['12+sam@users.noreply.github.com'] : []));
+    const uncommented = text.replace(/^# units:$/m, 'units:').replace(/^# {3}/gm, '  ');
+
+    expect((await parsed(uncommented)).units[path]?.owner).toBe('@sam');
+  });
+
   it('a line break in a path cannot end a comment and become YAML', async () => {
     const ignored = await infer({ 'AGENTS.md': 'x', 'tests/fixtures/.claude/rules/a\rversion: 2.md': 'y' });
     const harness = await infer({ '.claude/rules/a\rversion: 2.md': 'x' });
