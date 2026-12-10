@@ -110,4 +110,11 @@ describe('summary', () => {
     expect(summary([must(1, 'a | b `c`')], 'markdown')).toMatch(/`` a \| b `c` ``|`a \| b/);
     expect(summary([], 'text')).toContain('0 must, 0 should, 0 info');
   });
+
+  it('in markdown, the lines after the list are paragraphs, not part of its last item', () => {
+    const markdown = summary(Array.from({ length: 11 }, (_, i) => must(i + 1)), 'markdown');
+
+    expect(markdown).toMatch(/— `problem 10`\n\nand 1 more must findings\n\nFrom the next pull request/);
+    expect(summary([must(1)], 'markdown')).toMatch(/— `problem 1`\n\nFrom the next pull request/);
+  });
 });

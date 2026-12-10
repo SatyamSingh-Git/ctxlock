@@ -39,5 +39,8 @@ export function summary(findings: Finding[], format: 'text' | 'markdown'): strin
       ? musts.map((f) => `  ${printable(f.rule)}  ${printable(where(f))}  ${printable(f.message)}`)
       : musts.map((f) => `- ${code(f.rule)} ${where(f) ? `${code(where(f))} ` : ''}— ${code(f.message)}`);
   const more = n('must') > musts.length ? [`and ${n('must') - musts.length} more must findings`] : [];
-  return [counts, ...rows, ...more, 'From the next pull request, a new must finding fails ctxlock\'s check.'].join('\n');
+  const closing = "From the next pull request, a new must finding fails ctxlock's check.";
+  if (format === 'text') return [counts, ...rows, ...more, closing].join('\n');
+  // A line right after a markdown list would continue its last item.
+  return [counts, rows.join('\n'), ...more, closing].filter(Boolean).join('\n\n');
 }
