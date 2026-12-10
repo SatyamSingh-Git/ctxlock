@@ -42,7 +42,9 @@ export async function onboardingBase(root: string): Promise<{ base: string; bran
   await git(root, ['fetch', '-q', 'origin']);
   // ls-remote matches a pattern against the end of a ref: the short name would match x/ctxlock/onboarding too.
   if ((await git(root, ['ls-remote', '--heads', 'origin', `refs/heads/${BRANCH}`])) !== '') {
-    throw new InitError(`origin's branch ${BRANCH} already exists; merge or close its pull request, or delete the branch, and run init --pr again`);
+    throw new InitError(
+      `origin's branch ${BRANCH} already exists. With no pull request yet, open one from it (gh pr create --head ${BRANCH}); otherwise merge or close that pull request, or delete the branch, and run init --pr again`,
+    );
   }
   let head = '';
   try {

@@ -110,6 +110,8 @@ describe('ctxlock init --pr', { timeout: 60_000 }, () => {
     const again = await cli('init', dir, '--pr', '--gh', GH);
     expect(again.code).toBe(2);
     expect(again.stderr).toContain('ctxlock/onboarding already exists');
+    // gh may have failed after the push, leaving the branch with no pull request
+    expect(again.stderr).toContain('gh pr create --head ctxlock/onboarding');
     expect(refs(origin)).toBe(after);
 
     const configured = await withOrigin({ 'AGENTS.md': 'x\n', 'ctxlock.yaml': 'version: 1\n' });
