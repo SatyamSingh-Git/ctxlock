@@ -7,6 +7,9 @@ import { Command, CommanderError, InvalidArgumentError, Option } from 'commander
 import { applyFill } from './build/apply.js';
 import { CheckError, checkTarget } from './check.js';
 import { findDrift } from './build/drift.js';
+import { summary, WORKFLOW, WORKFLOW_PATH } from './init/files.js';
+import { inferConfig } from './init/infer.js';
+import { BRANCH, gitAuthors, InitError, onboardingBase, openOnboarding } from './init/pr.js';
 import { GENERATED_FILE, generatedStatus } from './build/generated.js';
 import { BuildError, suggestIndex } from './build/index-suggest.js';
 import { eventsHome, readEvents } from './collect/events.js';
@@ -405,6 +408,56 @@ export async function main(argv: string[], io: Io): Promise<number> {
     });
 
   program
+    .command('init [dir]')
+    .description('write a starting ctxlock.yaml and the ctxlock workflow, each inferred value saying where it came from, never over a file; --pr offers them as one onboarding pull request instead, leaving your checkout alone')
+    .option('--pr', "push them to a new branch, ctxlock/onboarding, off origin's default branch, and open a pull request with gh")
+    .option('--gh <path>', "GitHub CLI's executable (default: gh on PATH)")
+    .action(async (dir: string | undefined, opts: { pr?: boolean; gh?: string }) => {
+      const root = resolve(dir ?? '.');
+      if (!isDirectory(root)) throw new UsageError(`ctxlock: ${dir} is not a directory`);
+      const top = await gitTopLevel(root);
+      if (opts.pr) {
+        if (top === null) throw new InitError('init --pr needs a git repository with a remote named origin');
+        const at = await onboardingBase(top);
+        const reader = await gitReader(top, at.base);
+        if (await reader.exists('ctxlock.yaml')) throw new InitError(`origin's ${at.branch} already has ctxlock.yaml; init writes only a first one`);
+        const scan = await scanRepo(reader);
+        const files: Record<string, string> = { 'ctxlock.yaml': await inferConfig(scan, gitAuthors(top, at.base), localDate()) };
+        const workflowThere = await reader.exists(WORKFLOW_PATH);
+        if (!workflowThere) files[WORKFLOW_PATH] = WORKFLOW;
+        const body = [
+          'This adds [ctxlock](https://github.com/SatyamSingh-Git/ctxlock), context CI for the files agents read.',
+          '',
+          '- `ctxlock.yaml`: a starting config. Every inferred value says where it came from; edit or delete any of it.',
+          workflowThere
+            ? `- \`${WORKFLOW_PATH}\`: ${at.branch} already has ${WORKFLOW_PATH}, so it is left as it is.`
+            : `- \`${WORKFLOW_PATH}\`: runs ctxlock on each pull request and comments what changed.`,
+          '',
+          '## What ctxlock finds today',
+          '',
+          summary(scan.findings, 'markdown'),
+        ].join('\n');
+        const { url, opened } = await openOnboarding(top, at, files, body, [opts.gh ?? 'gh']);
+        if (opened) io.stdout(`Opened the onboarding pull request: ${url}\n`);
+        else io.stdout(`Branch ${BRANCH} pushed.${url ? ` Open the pull request: ${url}` : ''}\n`);
+        return;
+      }
+      const scan = await scanRepo(fsReader(root));
+      const written = { 'ctxlock.yaml': await inferConfig(scan, top === null ? null : gitAuthors(root), localDate()), [WORKFLOW_PATH]: WORKFLOW };
+      for (const [path, text] of Object.entries(written)) {
+        const file = join(root, path);
+        if (existsSync(file)) {
+          io.stdout(`${path} already exists; left as it is\n`);
+          continue;
+        }
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, text);
+        io.stdout(`wrote ${path}\n`);
+      }
+      io.stdout(`\nWhat ctxlock finds today:\n${summary(scan.findings, 'text')}\n`);
+    });
+
+  program
     .command('who-uses <unit> [dir]')
     .description('list what depends on a unit, the consumers that use it, and the agents predicted to load it')
     .addOption(new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'))
@@ -722,7 +775,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
     // Commander has already printed its own message; help and version exit 0.
     if (err instanceof CommanderError) return err.exitCode === 0 ? 0 : 2;
     // Anything else is a bug or input ctxlock cannot handle. It still exits 2, because 1 means must-fix.
-    const known = [UsageError, RegistryError, RefNotFound, EvalError, ProbeError, ClaudeNotFound, DraftError, DiagnosisError, IssueError, FixesError, BuildError, UpstreamError, LockError, CheckError].some((type) => err instanceof type);
+    const known = [UsageError, RegistryError, RefNotFound, EvalError, ProbeError, ClaudeNotFound, DraftError, DiagnosisError, IssueError, FixesError, BuildError, UpstreamError, LockError, CheckError, InitError].some((type) => err instanceof type);
     const reason = err instanceof Error ? err.message : String(err);
     io.stderr(known ? `${reason}\n` : `ctxlock could not run: ${reason}\n`);
     if (markdown) io.stdout(renderErrorMarkdown(reason));

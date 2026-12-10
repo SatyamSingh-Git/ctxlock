@@ -1,0 +1,91 @@
+import { execFile, spawnSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { githubRepo } from '../loop/issue.js';
+
+const run = promisify(execFile);
+
+export class InitError extends Error {}
+
+export const BRANCH = 'ctxlock/onboarding';
+const TITLE = 'Add ctxlock: context CI for agent files';
+
+async function git(root: string, args: string[], opts: { env?: NodeJS.ProcessEnv; input?: string } = {}): Promise<string> {
+  try {
+    if (opts.input !== undefined) {
+      const r = spawnSync('git', args, { cwd: root, env: opts.env ?? process.env, input: opts.input, encoding: 'utf8', windowsHide: true });
+      if (r.status !== 0) throw Object.assign(new Error(r.stderr), { stderr: r.stderr });
+      return r.stdout.trim();
+    }
+    return (await run('git', args, { cwd: root, env: opts.env ?? process.env, windowsHide: true })).stdout.trim();
+  } catch (err) {
+    const said = String((err as { stderr?: string }).stderr ?? (err as Error).message).trim().split('\n')[0];
+    throw new InitError(`git ${args[0]} failed: ${said}`);
+  }
+}
+
+export function gitAuthors(root: string, at?: string) {
+  return async (paths: string[]) => (await git(root, ['log', '--format=%ae', ...(at ? [at] : []), '--', ...paths])).split('\n').filter(Boolean);
+}
+
+// The remote's default branch, fetched, so the pull request targets what origin calls default rather
+// than whatever is checked out here.
+export async function onboardingBase(root: string): Promise<{ base: string; branch: string }> {
+  const remotes = (await git(root, ['remote'])).split('\n');
+  if (!remotes.includes('origin')) throw new InitError('init --pr needs a remote named origin to push the onboarding branch to');
+  await git(root, ['fetch', '-q', 'origin']);
+  if ((await git(root, ['ls-remote', '--heads', 'origin', BRANCH])) !== '') {
+    throw new InitError(`origin's branch ${BRANCH} already exists; merge or close its pull request, or delete the branch, and run init --pr again`);
+  }
+  let head = '';
+  try {
+    head = await git(root, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
+  } catch {
+    await git(root, ['remote', 'set-head', 'origin', '--auto']).catch(() => '');
+    head = await git(root, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']).catch(() => '');
+  }
+  for (const candidate of [head, 'origin/main', 'origin/master'].filter(Boolean)) {
+    const base = await git(root, ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`]).catch(() => '');
+    if (base) return { base, branch: candidate.replace(/^origin\//, '') };
+  }
+  throw new InitError("cannot tell origin's default branch; run git remote set-head origin --auto");
+}
+
+// The commit is built in a temporary index from the base's tree, so the working tree, the index and
+// the checked-out branch are never touched.
+export async function openOnboarding(
+  root: string,
+  at: { base: string; branch: string },
+  files: Record<string, string>,
+  body: string,
+  gh: string[],
+): Promise<{ url: string | null; opened: boolean }> {
+  const scratch = await mkdtemp(join(tmpdir(), 'ctxlock-init-'));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') };
+    await git(root, ['read-tree', at.base], { env });
+    for (const [path, text] of Object.entries(files)) {
+      const blob = await git(root, ['hash-object', '-w', '--stdin'], { input: text });
+      await git(root, ['update-index', '--add', '--cacheinfo', `100644,${blob},${path}`], { env });
+    }
+    const tree = await git(root, ['write-tree'], { env });
+    const commit = await git(root, ['commit-tree', tree, '-p', at.base, '-m', 'ctxlock: onboarding']);
+    await git(root, ['push', '-q', 'origin', `${commit}:refs/heads/${BRANCH}`]);
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+
+  // gh runs as given, with no shell, and the body goes on stdin; a .js stand-in runs under node.
+  const [exe, ...pre] = /\.[cm]?js$/.test(gh[0]!) ? [process.execPath, ...gh] : gh;
+  const r = spawnSync(exe!, [...pre, 'pr', 'create', '--base', at.branch, '--head', BRANCH, '--title', TITLE, '--body-file', '-'], {
+    cwd: root,
+    input: body,
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  if (!r.error && r.status === 0) return { url: r.stdout.trim().split('\n').at(-1) || null, opened: true };
+  const repo = githubRepo(await git(root, ['remote', 'get-url', 'origin']));
+  return { url: repo ? `https://github.com/${repo}/compare/${at.branch}...${BRANCH}?expand=1` : null, opened: false };
+}

@@ -1,0 +1,136 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { main } from '../../src/cli.js';
+import { cleanup, git, gitRepo, tempDir, writeTree } from '../helpers/repo.js';
+
+afterAll(cleanup);
+
+const GH = resolve('tests/helpers/fake-gh.mjs');
+
+async function cli(...argv: string[]) {
+  let stdout = '';
+  let stderr = '';
+  const code = await main(argv, { stdout: (s) => (stdout += s), stderr: (s) => (stderr += s) });
+  return { code, stdout, stderr };
+}
+
+// A working repository whose origin is a local bare clone, with main as the remote's default branch.
+async function withOrigin(files: Record<string, string> = { 'AGENTS.md': `Use pnpm.${String.fromCodePoint(0x200b)}\n` }) {
+  const { dir } = await gitRepo([files]);
+  const origin = join(tempDir(), 'origin.git');
+  git(dir, 'clone', '-q', '--bare', dir, origin);
+  git(dir, 'remote', 'add', 'origin', origin);
+  git(dir, 'fetch', '-q', 'origin');
+  git(dir, 'remote', 'set-head', 'origin', 'main');
+  const log = join(tempDir(), 'gh.log');
+  const scenario = join(tempDir(), 'scenario.json');
+  writeFileSync(scenario, '{}');
+  process.env.FAKE_GH_LOG = log;
+  process.env.FAKE_GH_SCENARIO = scenario;
+  return { dir, origin, log, scenario };
+}
+
+const refs = (origin: string) => git(origin, 'for-each-ref', '--format=%(refname) %(objectname)');
+
+describe('ctxlock init --pr', { timeout: 60_000 }, () => {
+  it('pushes ctxlock/onboarding off the default branch and never touches the checkout', async () => {
+    const { dir, origin } = await withOrigin();
+    git(dir, 'checkout', '-q', '-b', 'work');
+    writeTree(dir, { 'tests/fixtures/CLAUDE.md': 'local only\n' });
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-q', '-m', 'local work');
+    writeTree(dir, { 'NOTES.md': 'mine, uncommitted\n' });
+    const before = [git(dir, 'status', '--porcelain'), git(dir, 'rev-parse', 'HEAD'), git(dir, 'rev-parse', '--abbrev-ref', 'HEAD')];
+
+    const { code } = await cli('init', dir, '--pr', '--gh', GH);
+
+    expect(code).toBe(0);
+    expect([git(dir, 'status', '--porcelain'), git(dir, 'rev-parse', 'HEAD'), git(dir, 'rev-parse', '--abbrev-ref', 'HEAD')]).toEqual(before);
+    expect(git(origin, 'ls-tree', '-r', '--name-only', 'refs/heads/ctxlock/onboarding').split('\n').sort()).toEqual(['.github/workflows/ctxlock.yml', 'AGENTS.md', 'ctxlock.yaml']);
+    expect(git(origin, 'rev-parse', 'refs/heads/ctxlock/onboarding^')).toBe(git(origin, 'rev-parse', 'refs/heads/main'));
+    expect(git(origin, 'log', '-1', '--format=%s', 'refs/heads/ctxlock/onboarding')).toBe('ctxlock: onboarding');
+    // inferred from origin's main, which lacks the local commit's fixture folder
+    expect(git(origin, 'show', 'refs/heads/ctxlock/onboarding:ctxlock.yaml')).not.toContain('tests/');
+  });
+
+  it('gh gets the base, the branch, the title and a body with what lint finds today', async () => {
+    const { dir, log } = await withOrigin();
+
+    await cli('init', dir, '--pr', '--gh', GH);
+    const [call] = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { argv: string[]; stdin: string });
+
+    expect(call!.argv.slice(0, 2)).toEqual(['pr', 'create']);
+    expect(call!.argv.join(' ')).toContain('--base main --head ctxlock/onboarding');
+    expect(call!.argv).toContain('Add ctxlock: context CI for agent files');
+    expect(call!.stdin).toContain('1 must');
+    expect(call!.stdin).toContain('L1-hidden-unicode');
+  });
+
+  it('with gh missing or failing, the branch is still pushed, and the exit is 0', async () => {
+    const missing = await withOrigin();
+    const gone = await cli('init', missing.dir, '--pr', '--gh', join(tempDir(), 'no-gh'));
+
+    expect(gone.code).toBe(0);
+    expect(gone.stdout).toContain('Branch ctxlock/onboarding pushed');
+    expect(refs(missing.origin)).toContain('refs/heads/ctxlock/onboarding');
+
+    const failing = await withOrigin();
+    writeFileSync(failing.scenario, '{"fail": true}');
+    expect((await cli('init', failing.dir, '--pr', '--gh', GH)).stdout).toContain('Branch ctxlock/onboarding pushed');
+  });
+
+  it('a second run, or a base that already has ctxlock.yaml, is exit 2 and pushes nothing', async () => {
+    const { dir, origin } = await withOrigin();
+    await cli('init', dir, '--pr', '--gh', GH);
+    const after = refs(origin);
+
+    const again = await cli('init', dir, '--pr', '--gh', GH);
+    expect(again.code).toBe(2);
+    expect(again.stderr).toContain('ctxlock/onboarding already exists');
+    expect(refs(origin)).toBe(after);
+
+    const configured = await withOrigin({ 'AGENTS.md': 'x\n', 'ctxlock.yaml': 'version: 1\n' });
+    const before = refs(configured.origin);
+    const has = await cli('init', configured.dir, '--pr', '--gh', GH);
+    expect(has.code).toBe(2);
+    expect(has.stderr).toContain('already has ctxlock.yaml');
+    expect(refs(configured.origin)).toBe(before);
+  });
+
+  it('a workflow already on the base is left out of the commit and named in the body', async () => {
+    const { dir, origin, log } = await withOrigin({ 'AGENTS.md': 'x\n', '.github/workflows/ctxlock.yml': 'name: mine\n' });
+
+    await cli('init', dir, '--pr', '--gh', GH);
+
+    expect(git(origin, 'show', 'refs/heads/ctxlock/onboarding:.github/workflows/ctxlock.yml')).toBe('name: mine');
+    expect(readFileSync(log, 'utf8')).toContain('already has .github/workflows/ctxlock.yml');
+  });
+
+  it('no origin remote is exit 2', async () => {
+    const { dir } = await gitRepo([{ 'AGENTS.md': 'x\n' }]);
+    const r = await cli('init', dir, '--pr', '--gh', GH);
+
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('origin');
+  });
+});
+
+describe('ctxlock init', () => {
+  it('writes both files and never writes over one', async () => {
+    const dir = tempDir();
+    writeTree(dir, { 'AGENTS.md': 'Use pnpm.\n' });
+
+    const first = await cli('init', dir);
+    expect(first.code).toBe(0);
+    expect(first.stdout).toContain('wrote ctxlock.yaml');
+    expect(first.stdout).toContain('wrote .github/workflows/ctxlock.yml');
+    const written = [readFileSync(join(dir, 'ctxlock.yaml'), 'utf8'), readFileSync(join(dir, '.github/workflows/ctxlock.yml'), 'utf8')];
+
+    const second = await cli('init', dir);
+    expect(second.code).toBe(0);
+    expect(second.stdout).toContain('ctxlock.yaml already exists');
+    expect([readFileSync(join(dir, 'ctxlock.yaml'), 'utf8'), readFileSync(join(dir, '.github/workflows/ctxlock.yml'), 'utf8')]).toEqual(written);
+    expect(existsSync(join(dir, '.github/workflows/ctxlock.yml'))).toBe(true);
+  });
+});

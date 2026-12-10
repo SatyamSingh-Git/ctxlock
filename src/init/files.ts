@@ -2,6 +2,8 @@ import type { Finding } from '../model.js';
 import { code } from '../report/markdown.js';
 import { printable } from '../report/render.js';
 
+export const WORKFLOW_PATH = '.github/workflows/ctxlock.yml';
+
 export const WORKFLOW = `name: ctxlock
 on: pull_request
 
