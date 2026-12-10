@@ -33,7 +33,7 @@ Two lines matter:
 - **`fetch-depth: 0`.** `actions/checkout` clones only the latest commit by default, and ctxlock needs the base commit to compare against. Without the history, the check stops with `base ref <sha> not found — in GitHub Actions use actions/checkout with fetch-depth: 0`.
 - **`pull-requests: write`.** This lets the Action post its comment. Without it, the result appears in the job summary only.
 
-`@v0` moves to each 0.x release. To take updates only when you choose, use `@v0.1.0`, or a commit SHA, which no one can move.
+`@v0` moves to each 0.x release. To take updates only when you choose, use `@v0.2.0`, or a commit SHA, which no one can move.
 
 The Action builds ctxlock from its own source on the runner (Node 22, `npm ci`, `npm run build`), then reads your checkout. Node 22 stays on the `PATH` for later steps in the same job; a step that needs another version should set it up again. It never writes to your repository, and nothing it reads is sent anywhere. The pull request comment is the only thing it posts.
 

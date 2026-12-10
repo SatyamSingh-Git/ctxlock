@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # ctxlock compares against the base commit, so it needs the history
-      - uses: SatyamSingh-Git/ctxlock@v0   # follows 0.x releases; @v0.1.0 or a commit SHA pins exactly
+      - uses: SatyamSingh-Git/ctxlock@v0   # follows 0.x releases; @v0.2.0 or a commit SHA pins exactly
         with:
           # 'true' also uploads findings to GitHub code scanning; it needs security-events: write. See
           # https://github.com/SatyamSingh-Git/ctxlock/blob/main/the-guide/github-action.md#code-scanning

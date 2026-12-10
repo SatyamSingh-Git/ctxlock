@@ -37,7 +37,7 @@ Want to help? Start with **[Contributing](#contributing)**.
 10. **Business context:** OKF knowledge concepts and Apache Ossie metric models are units too. `L17` checks each against its own format, OKF's `verified` and `stale_after` are its trust dates, a concept's links are graph edges, both sync, and a probe can check the answer an agent gives ([guide](the-guide/business-context.md), [report](docs/dogfood/2026-11-21-business-units.md)).
 
 > [!NOTE]
-> Pre-alpha: everything above is tested on Windows and Linux. Version 0.1.0 is on npm (`npx ctxlock`), and the Action is tagged `v0`. The feedback loop runs end to end, from a miss to a fix shipped in its consumers, on a planted miss; real misses joined to units are still to come.
+> Pre-alpha: everything above is tested on Windows and Linux. The Action's `v0` is version 0.2.0; npm still has 0.1.0 (`npx ctxlock`). The feedback loop runs end to end, from a miss to a fix shipped in its consumers, on a planted miss; real misses joined to units are still to come.
 
 ---
 
@@ -229,7 +229,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # ctxlock compares against the base commit, so it needs the history
-      - uses: SatyamSingh-Git/ctxlock@v0   # follows 0.x releases; @v0.1.0 or a commit SHA pins exactly
+      - uses: SatyamSingh-Git/ctxlock@v0   # follows 0.x releases; @v0.2.0 or a commit SHA pins exactly
 ```
 
 The check fails when the pull request introduces a **must** finding. That means something an agent would read wrongly or not at all, or something that hides text from reviewers (hidden Unicode, a hidden HTML comment, a skill whose frontmatter agents can't load), or any new or changed hook, MCP server, environment variable or auto-approval in agent config or in a skill's frontmatter. A `must` finding that was already on the base branch is reported but does not fail the check. The pull request is judged with the base branch's `ctxlock.yaml`, so it cannot switch off the checks that judge it.
@@ -318,6 +318,7 @@ flowchart LR
   - [x] **Durability:** `ctxlock outcomes` finds a fix shipped when its `miss-` probe is committed, judges it at 7 and 30 days from the sessions that loaded it, counts helpful and harmful sessions per unit version, and gives time to fix, regression rate, durability, fixes × consumers and units never loaded; `ctxlock verify` re-checks a unit when `stale-after` passes. Shown end to end on a planted miss, with each step timed ([plan](docs/superpowers/plans/2026-11-13-ctxlock-outcomes.md), [guide](the-guide/outcomes.md), [report](docs/dogfood/2026-11-13-outcomes.md)).
   - [x] **More signals:** an abandoned session is a signal, and a search that found nothing is evidence in a signal's turn. Clustering corrections by their text waits for enough real ones to check it against ([plan](docs/superpowers/plans/2026-11-21-ctxlock-loop-signals.md), [report](docs/dogfood/2026-11-21-signals.md)).
 - [x] **0.1.0 on npm and the GitHub Marketplace** (2026-11-23).
+- [x] **0.2.0 of the Action** (2026-12-10): `check`, suppressions, SARIF for code scanning, `init --pr`, safety checks on nine more agents' files, and honest eval verdicts.
 - [ ] **Results you can trust, before anyone else relies on them.** This is the order of work now ([D117](journey/decisions.md), from a review of ctxlock's risks on 2026-11-24). ctxlock can prove that a context change flips what an agent does. It can't prove a lift in task success, so it shouldn't claim one.
   - [x] **Honest verdicts:** `improved` and `regressed` only when a test supports them, flaky probes kept out of the gate, an interval for the difference, and an optional second round of runs when a result is close ([plan](docs/superpowers/plans/2026-11-24-ctxlock-honest-verdicts.md), [guide](the-guide/evals.md#reading-the-result)).
   - [ ] **A drift watch:** each prediction says which agent version it was checked against, and a daily watch, a canary repository and a dated log catch a loader that changed.
