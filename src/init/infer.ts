@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 import type { Unit } from '../model.js';
 import { unitOwners } from '../registry/codeowners.js';
+import { printable } from '../report/render.js';
 import type { ScanResult } from '../scan.js';
 
 // One email per commit that touched the paths, newest first.
@@ -45,14 +46,14 @@ export async function inferConfig(scan: ScanResult, authorsOf: AuthorsOf | null,
   const codex = ours.flatMap(paths).filter(isCodex);
   if ((claude.length > 0) !== (codex.length > 0)) {
     const [name, id, files] = claude.length > 0 ? ['Claude Code', 'claude-code', claude] : ['Codex', 'codex', codex];
-    lines.push(`# only ${name} files here (${files.sort().slice(0, 3).join(', ')}${files.length > 3 ? ', ...' : ''})`, `harnesses: [${id}]`, '');
+    lines.push(`# only ${name} files here (${printable(files.sort().slice(0, 3).join(', '))}${files.length > 3 ? ', ...' : ''})`, `harnesses: [${id}]`, '');
   }
 
   if (ignored.length > 0) {
     lines.push('lint:', '  ignore:');
     for (const folder of ignored) {
       const inside = folders.get(folder)!.sort();
-      lines.push(`    # ${plural(inside.length, 'context file')}, e.g. ${inside[0]}`, `    - ${quoted(`${folder}/**`)}`);
+      lines.push(`    # ${plural(inside.length, 'context file')}, e.g. ${printable(inside[0]!)}`, `    - ${quoted(`${folder}/**`)}`);
     }
     lines.push('');
   }

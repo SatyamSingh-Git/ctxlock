@@ -33,6 +33,16 @@ describe('inferConfig', () => {
     expect(text).toContain('# 1 context file, e.g. Examples/demo/CLAUDE.md');
   });
 
+  it('a line break in a path cannot end a comment and become YAML', async () => {
+    const ignored = await infer({ 'AGENTS.md': 'x', 'tests/fixtures/.claude/rules/a\rversion: 2.md': 'y' });
+    const harness = await infer({ '.claude/rules/a\rversion: 2.md': 'x' });
+
+    expect(ignored).toContain('e.g. tests/fixtures/.claude/rules/a?version: 2.md');
+    expect((await parsed(ignored)).lint.ignore).toEqual(['tests/**']);
+    expect(harness).toContain('.claude/rules/a?version: 2.md');
+    expect((await parsed(harness)).harnesses).toEqual(['claude-code']);
+  });
+
   it("a skill named like a test folder is the repository's own, not ignored", async () => {
     const text = await infer({ '.claude/skills/test/SKILL.md': '---\nname: test\ndescription: Runs the tests.\n---\nRun them.\n' });
 
