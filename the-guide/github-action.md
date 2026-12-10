@@ -149,9 +149,13 @@ jobs:
   Two identical findings in one file stay two alerts.
 - **Findings with no file in the repository are left out**, such as "no owners" when there is no `ctxlock.yaml`, or a generated file that is missing. They still appear in `lint`'s output and in the pull request comment.
 - **Where the upload cannot work, the Action warns instead of failing.** That covers pull requests from forks, which get a read-only token, private repositories without GitHub Code Security, and private repositories whose workflow leaves out `actions: read`.
+- **The upload step warns once per result**, "Calculated fingerprint of … but found existing inconsistent fingerprint value …". `upload-sarif` computes its own line hash, finds ctxlock's in the field it would fill, and keeps ctxlock's, which is what lets an alert survive a move. The warnings are noise, not a failure.
 - **In VS Code**, write the file with `npx ctxlock lint --format sarif > ctxlock.sarif` and open it with Microsoft's SARIF Viewer extension.
 
-This repository's own `self-test` workflow uploads this way. Its first upload, from a push to main on 2026-11-28, made an analysis with tool `ctxlock`, category `ctxlock` and 0 results, because `ctxlock lint .` is clean here. The pull-request side, with annotations on changed lines, has not been checked live yet.
+This repository's own `self-test` workflow uploads this way. Its first upload, from a push to main on 2026-11-28, made an analysis with tool `ctxlock`, category `ctxlock` and 0 results, because `ctxlock lint .` is clean here. The pull-request side was checked on 2026-12-10, on a public scratch repository, [ctxlock-live-check](https://github.com/SatyamSingh-Git/ctxlock-live-check), set up as above:
+- a push to main gave an analysis with 2 results, an `L1-hidden-unicode` error and an `L10-owner` warning;
+- a pull request that added a U+202E on a new line failed ctxlock's check, and code scanning's "ctxlock" check failed with "1 new alert including 1 error", annotated on that line;
+- the two findings already on main were not counted as new.
 
 ## Pull requests from forks
 

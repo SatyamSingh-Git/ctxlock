@@ -30,4 +30,7 @@ Adopting ctxlock meant copying a workflow from the README and writing a `ctxlock
   - a skill folder named `test` or `spec` was lint-ignored as a test folder;
   - and in a fork's clone, `gh` was not pinned to `origin`, so it could have opened the pull request on the upstream project.
 - **Task 1's code went in before its tests ran.** It is in [mistakes](mistakes.md); a mutation run stood in for the missing red runs.
-- **Not checked live:** a real `gh pr create` on GitHub, and owner suggestions on a repository with a full history and noreply authors.
+- **Live on GitHub, after the 0.2.0 release moved `v0` (2026-12-10).** On a public scratch repository, [ctxlock-live-check](https://github.com/SatyamSingh-Git/ctxlock-live-check), `init --pr` with the real `gh` opened [pull request #1](https://github.com/SatyamSingh-Git/ctxlock-live-check/pull/1) and left the checkout clean. Its config inferred `harnesses: [codex]`, the `tests/**` ignore and an owner from noreply commits. Its own check passed and commented. Two things showed up there that no test had:
+  - GitHub folded the description's closing line into the last finding's bullet, because a markdown line right after a list continues its last item. It is fixed, with a test.
+  - Adding the config makes two new "no owner" findings, one on the fixture file the new ignore covers, because the pull request is judged with the base's settings. It is by design, and it is the first thing an adopter sees.
+- **Not checked live:** owner suggestions on a repository with a long history and several noreply authors.
