@@ -320,3 +320,13 @@ To lint two files, I ran `npx biome check`. The project does not use Biome, so n
 *Cost:* nothing broke. But it ran code from a stranger's package on the user's machine, the very thing `ctxlock check` exists to warn about.
 
 *Changed:* the project's checks are read from `package.json` first, and npx gets `--no-install` when the tool is meant to be local.
+
+### Inference code written before its tests ran
+
+In Plan 18's Task 1, `src/init/infer.ts` was written and then its six tests were run, so none was seen failing against missing code.
+
+*Cause:* the plan's test cases read like a specification, and the code to meet them looked obvious, so writing both in one go felt like one step. It is the habit in "Code written while the tests were busy", without the excuse of a busy run.
+
+*Cost:* the tests' worth had to be shown afterwards. A mutation run of the inference rules did that: it found one test that could not fail, which was fixed, and a dedupe step no test needed, which was removed as dead code.
+
+*Changed:* nothing new; the rule already says tests first. Tasks 2 and 3 ran their tests red first, and in Task 2 that showed seven failures before `src/cli.ts` had the command.

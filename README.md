@@ -212,7 +212,7 @@ Claude Code runs headless on a copy of each side, with every command and edit de
 
 ### On pull requests
 
-Add a workflow such as `.github/workflows/ctxlock.yml`:
+Run `npx ctxlock init --pr` to get this workflow and a starting `ctxlock.yaml` as one pull request ([init](the-guide/commands.md#ctxlock-init)), or add a workflow such as `.github/workflows/ctxlock.yml`:
 
 ```yaml
 name: ctxlock
