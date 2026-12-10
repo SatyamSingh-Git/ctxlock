@@ -9,7 +9,7 @@ import { CheckError, checkTarget } from './check.js';
 import { findDrift } from './build/drift.js';
 import { summary, WORKFLOW, WORKFLOW_PATH } from './init/files.js';
 import { inferConfig } from './init/infer.js';
-import { BRANCH, gitAuthors, InitError, onboardingBase, openOnboarding } from './init/pr.js';
+import { BRANCH, gitAuthors, hasCommits, InitError, onboardingBase, openOnboarding } from './init/pr.js';
 import { GENERATED_FILE, generatedStatus } from './build/generated.js';
 import { BuildError, suggestIndex } from './build/index-suggest.js';
 import { eventsHome, readEvents } from './collect/events.js';
@@ -442,10 +442,13 @@ export async function main(argv: string[], io: Io): Promise<number> {
         else io.stdout(`Branch ${BRANCH} pushed.${url ? ` Open the pull request: ${url}` : ''}\n`);
         return;
       }
-      const scan = await scanRepo(fsReader(root));
-      const written = { 'ctxlock.yaml': await inferConfig(scan, top === null ? null : gitAuthors(root), localDate()), [WORKFLOW_PATH]: WORKFLOW };
+      // GitHub reads workflows, and ctxlock its config, only at the top of the repository.
+      const at = top ?? root;
+      const scan = await scanRepo(fsReader(at));
+      const authors = top !== null && (await hasCommits(top)) ? gitAuthors(top) : null;
+      const written = { 'ctxlock.yaml': await inferConfig(scan, authors, localDate()), [WORKFLOW_PATH]: WORKFLOW };
       for (const [path, text] of Object.entries(written)) {
-        const file = join(root, path);
+        const file = join(at, path);
         if (existsSync(file)) {
           io.stdout(`${path} already exists; left as it is\n`);
           continue;

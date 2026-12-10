@@ -33,6 +33,13 @@ describe('inferConfig', () => {
     expect(text).toContain('# 1 context file, e.g. Examples/demo/CLAUDE.md');
   });
 
+  it("a skill named like a test folder is the repository's own, not ignored", async () => {
+    const text = await infer({ '.claude/skills/test/SKILL.md': '---\nname: test\ndescription: Runs the tests.\n---\nRun them.\n' });
+
+    expect(text).not.toContain('lint:');
+    expect(text).toContain('harnesses: [claude-code]');
+  });
+
   it('suggests owners only from GitHub noreply addresses with a majority, commented out', async () => {
     // docs/AGENTS.md has a clear noreply majority too, so only CODEOWNERS keeps it out.
     const authors: AuthorsOf = async ([path]) =>

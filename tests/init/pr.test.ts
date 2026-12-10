@@ -76,6 +76,19 @@ describe('ctxlock init --pr', { timeout: 60_000 }, () => {
     expect(existsSync(log)).toBe(true);
   });
 
+  it("on a GitHub origin, gh is pinned to origin's repository, and a failing gh leaves the compare link", async () => {
+    const { dir, origin, log, scenario } = await withOrigin();
+    git(dir, 'config', `url.${origin}.insteadOf`, 'https://github.com/acme/app.git');
+    git(dir, 'remote', 'set-url', 'origin', 'https://github.com/acme/app.git');
+
+    await cli('init', dir, '--pr', '--gh', GH);
+    expect(readFileSync(log, 'utf8')).toContain('"-R","acme/app"');
+
+    git(origin, 'branch', '-D', 'ctxlock/onboarding');
+    writeFileSync(scenario, '{"fail": true}');
+    expect((await cli('init', dir, '--pr', '--gh', GH)).stdout).toContain('https://github.com/acme/app/compare/main...ctxlock/onboarding?expand=1');
+  });
+
   it('with gh missing or failing, the branch is still pushed, and the exit is 0', async () => {
     const missing = await withOrigin();
     const gone = await cli('init', missing.dir, '--pr', '--gh', join(tempDir(), 'no-gh'));
@@ -141,5 +154,28 @@ describe('ctxlock init', () => {
     expect(second.stdout).toContain('ctxlock.yaml already exists');
     expect([readFileSync(join(dir, 'ctxlock.yaml'), 'utf8'), readFileSync(join(dir, '.github/workflows/ctxlock.yml'), 'utf8')]).toEqual(written);
     expect(existsSync(join(dir, '.github/workflows/ctxlock.yml'))).toBe(true);
+  });
+
+  it('run from a subfolder, writes at the top of the repository, where GitHub and ctxlock read them', async () => {
+    const { dir } = await gitRepo([{ 'pkg/CLAUDE.md': 'Use pnpm.\n' }]);
+    git(dir, 'commit', '-q', '--amend', '--no-edit', '--author', 'Sam <12+sam@users.noreply.github.com>');
+
+    const { code } = await cli('init', join(dir, 'pkg'));
+
+    expect(code).toBe(0);
+    expect(existsSync(join(dir, 'pkg', 'ctxlock.yaml'))).toBe(false);
+    expect(existsSync(join(dir, '.github/workflows/ctxlock.yml'))).toBe(true);
+    expect(readFileSync(join(dir, 'ctxlock.yaml'), 'utf8')).toContain('owner: "@sam"');
+  });
+
+  it('works in a repository with no commits yet', async () => {
+    const { dir } = await gitRepo([]);
+    writeTree(dir, { 'CLAUDE.md': 'Use pnpm.\n' });
+
+    const { code, stderr } = await cli('init', dir);
+
+    expect(stderr).toBe('');
+    expect(code).toBe(0);
+    expect(readFileSync(join(dir, 'ctxlock.yaml'), 'utf8')).toContain('harnesses: [claude-code]');
   });
 });

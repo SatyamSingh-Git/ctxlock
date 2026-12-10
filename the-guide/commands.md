@@ -29,7 +29,7 @@ The examples on this page are real output from a small payments repository, with
 
 ## `ctxlock init`
 
-Writes a starting `ctxlock.yaml` and the [workflow](github-action.md) at `.github/workflows/ctxlock.yml`, then prints what `lint` finds today. It never writes over a file: one that exists is left as it is, and said so.
+Writes a starting `ctxlock.yaml` and the [workflow](github-action.md) at `.github/workflows/ctxlock.yml`, then prints what `lint` finds today. It never writes over a file: one that exists is left as it is, and said so. Run anywhere in a git repository, it scans and writes at the repository's top, the only place GitHub reads workflows and ctxlock reads its config.
 
 ```
 ctxlock init [dir] [--pr] [--gh <path>]
@@ -76,7 +76,7 @@ Offers the two files as one pull request instead, and leaves your checkout alone
 
 It stops with exit 2 if the default branch already has a `ctxlock.yaml`, or if `origin` already has a `ctxlock/onboarding` branch. A workflow already at `.github/workflows/ctxlock.yml` is left out of the commit and named in the description.
 
-If `gh` is missing or fails, the branch is still pushed, and ctxlock prints a link to open the pull request on GitHub, with exit 0. `--gh <path>` names the GitHub CLI to run; the default is `gh` on your PATH.
+With a GitHub `origin`, `gh` is pointed at that repository (`-R`), so in a fork's clone it cannot open the pull request on the upstream project. If `gh` is missing or fails, the branch is still pushed, and with a GitHub `origin` ctxlock prints a link to open the pull request, with exit 0. `--gh <path>` names the GitHub CLI to run; the default is `gh` on your PATH.
 
 ---
 

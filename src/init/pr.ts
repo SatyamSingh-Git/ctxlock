@@ -26,6 +26,10 @@ async function git(root: string, args: string[], opts: { env?: NodeJS.ProcessEnv
   }
 }
 
+export async function hasCommits(root: string): Promise<boolean> {
+  return (await git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']).catch(() => '')) !== '';
+}
+
 export function gitAuthors(root: string, at?: string) {
   return async (paths: string[]) => (await git(root, ['log', '--format=%ae', ...(at ? [at] : []), '--', ...paths])).split('\n').filter(Boolean);
 }
@@ -77,15 +81,13 @@ export async function openOnboarding(
     await rm(scratch, { recursive: true, force: true });
   }
 
+  // The URL as configured, before insteadOf rewrites it. With -R, gh in a fork's clone cannot pick the
+  // upstream repository, which is someone else's, as the pull request's base.
+  const repo = githubRepo(await git(root, ['config', '--get', 'remote.origin.url']));
   // gh runs as given, with no shell, and the body goes on stdin; a .js stand-in runs under node.
   const [exe, ...pre] = /\.[cm]?js$/.test(gh[0]!) ? [process.execPath, ...gh] : gh;
-  const r = spawnSync(exe!, [...pre, 'pr', 'create', '--base', at.branch, '--head', BRANCH, '--title', TITLE, '--body-file', '-'], {
-    cwd: root,
-    input: body,
-    encoding: 'utf8',
-    windowsHide: true,
-  });
+  const args = ['pr', 'create', ...(repo ? ['-R', repo] : []), '--base', at.branch, '--head', BRANCH, '--title', TITLE, '--body-file', '-'];
+  const r = spawnSync(exe!, [...pre, ...args], { cwd: root, input: body, encoding: 'utf8', windowsHide: true });
   if (!r.error && r.status === 0) return { url: r.stdout.trim().split('\n').at(-1) || null, opened: true };
-  const repo = githubRepo(await git(root, ['remote', 'get-url', 'origin']));
   return { url: repo ? `https://github.com/${repo}/compare/${at.branch}...${BRANCH}?expand=1` : null, opened: false };
 }

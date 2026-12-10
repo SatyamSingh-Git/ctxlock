@@ -32,7 +32,7 @@ export async function inferConfig(scan: ScanResult, authorsOf: AuthorsOf | null,
   const folders = new Map<string, string[]>();
   const ours: Unit[] = [];
   for (const unit of scan.units) {
-    const folder = notOursFolder(unit.kind === 'skill' ? `${unit.path}/SKILL.md` : unit.path);
+    const folder = notOursFolder(unit.path);
     if (folder === null) ours.push(unit);
     else folders.set(folder, [...(folders.get(folder) ?? []), paths(unit)[0]!]);
   }

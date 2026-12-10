@@ -24,5 +24,10 @@ Adopting ctxlock meant copying a workflow from the README and writing a `ctxlock
 
 - **A relative `--gh` path pointed into the repository.** `gh` runs with the repository as its folder, so `--gh tests/helpers/fake-gh.mjs` named a file that is not there, and `init --pr` fell back to "branch pushed". The tests gave an absolute path, as their own helper resolves it; the live run typed what a person would. It is now resolved from where ctxlock runs, as `eval --claude` already did, with a test that failed first.
 - **Two mutations survived Task 2's first tests.** Committing on top of the local `HEAD` instead of origin's branch, and scanning the working tree instead of that branch, both passed, because the test repository's `main` and its origin were the same commit. The test now commits local work, with a fixture folder origin lacks, and checks that the config does not name it.
+- **The final review reproduced four more**, each now fixed with a test that failed first:
+  - plain `init` from a subfolder wrote files there, where GitHub and ctxlock never read them;
+  - `init` in a repository with no commits yet stopped on `git log`;
+  - a skill folder named `test` or `spec` was lint-ignored as a test folder;
+  - and in a fork's clone, `gh` was not pinned to `origin`, so it could have opened the pull request on the upstream project.
 - **Task 1's code went in before its tests ran.** It is in [mistakes](mistakes.md); a mutation run stood in for the missing red runs.
 - **Not checked live:** a real `gh pr create` on GitHub, and owner suggestions on a repository with a full history and noreply authors.
