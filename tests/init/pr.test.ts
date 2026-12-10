@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -191,6 +192,55 @@ describe('ctxlock init', () => {
     expect(existsSync(join(dir, 'pkg', 'ctxlock.yaml'))).toBe(false);
     expect(existsSync(join(dir, '.github/workflows/ctxlock.yml'))).toBe(true);
     expect(readFileSync(join(dir, 'ctxlock.yaml'), 'utf8')).toContain('owner: "@sam"');
+  });
+
+  it('reads owners from the last 1,000 commits, so a long history neither stops nor slows it', async () => {
+    const dir = tempDir();
+    git(dir, 'init', '-q', '-b', 'main');
+    const commits = Array.from({ length: 35_000 }, (_, i) => {
+      const text = `Rule ${i}\n`;
+      return `commit refs/heads/main\ncommitter Sam <12+sam@users.noreply.github.com> ${1_700_000_000 + i} +0000\ndata 0\nM 100644 inline CLAUDE.md\ndata ${text.length}\n${text}\n`;
+    });
+    execFileSync('git', ['fast-import', '--quiet'], { cwd: dir, input: commits.join('') });
+    git(dir, 'reset', '-q', '--hard', 'main');
+
+    const { code, stderr } = await cli('init', dir);
+
+    expect(stderr).toBe('');
+    expect(code).toBe(0);
+    expect(readFileSync(join(dir, 'ctxlock.yaml'), 'utf8')).toContain('owner: "@sam"   # from git log: 1000 of 1000 commits');
+  });
+
+  it('reads owners past a commit that touched 10,000 files', async () => {
+    const dir = tempDir();
+    git(dir, 'init', '-q', '-b', 'main');
+    const folder = `generated/${'x'.repeat(100)}`;
+    const files = Array.from({ length: 10_000 }, (_, i) => `M 100644 inline ${folder}/file-${i}.txt\ndata 2\nx\n`);
+    const stream = `commit refs/heads/main\ncommitter Sam <12+sam@users.noreply.github.com> 1700000000 +0000\ndata 0\nM 100644 inline CLAUDE.md\ndata 5\nRule\n\n${files.join('')}\n`;
+    execFileSync('git', ['fast-import', '--quiet'], { cwd: dir, input: stream });
+    git(dir, 'config', 'core.sparseCheckout', 'true');
+    writeTree(dir, { '.git/info/sparse-checkout': '/CLAUDE.md\n' });
+    git(dir, 'checkout', '-q', 'main');
+
+    const { code, stderr } = await cli('init', dir);
+
+    expect(stderr).toBe('');
+    expect(code).toBe(0);
+    expect(readFileSync(join(dir, 'ctxlock.yaml'), 'utf8')).toContain('owner: "@sam"');
+  });
+
+  it("counts only the commits that touched a unit's own files", async () => {
+    const { dir } = await gitRepo([{ 'CLAUDE.md': 'Use pnpm.\n' }]);
+    git(dir, 'commit', '-q', '--amend', '--no-edit', '--author', 'Sam <12+sam@users.noreply.github.com>');
+    writeTree(dir, { '.claude/rules/api.md': 'Validate input.\n' });
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'rule', '--author', 'Kim <34+kim@users.noreply.github.com>');
+
+    await cli('init', dir);
+    const config = readFileSync(join(dir, 'ctxlock.yaml'), 'utf8');
+
+    expect(config).toContain('owner: "@sam"   # from git log: 1 of 1 commits');
+    expect(config).toContain('owner: "@kim"   # from git log: 1 of 1 commits');
   });
 
   it('works in a repository with no commits yet', async () => {

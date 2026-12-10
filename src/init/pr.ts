@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { githubRepo } from '../loop/issue.js';
+import type { AuthorsOf } from './infer.js';
 
 const run = promisify(execFile);
 
@@ -11,6 +12,7 @@ export class InitError extends Error {}
 
 export const BRANCH = 'ctxlock/onboarding';
 const TITLE = 'Add ctxlock: context CI for agent files';
+const HISTORY = 1000;
 
 async function git(root: string, args: string[], opts: { env?: NodeJS.ProcessEnv; input?: string } = {}): Promise<string> {
   try {
@@ -19,7 +21,7 @@ async function git(root: string, args: string[], opts: { env?: NodeJS.ProcessEnv
       if (r.status !== 0) throw Object.assign(new Error(r.stderr), { stderr: r.stderr });
       return r.stdout.trim();
     }
-    return (await run('git', args, { cwd: root, env: opts.env ?? process.env, windowsHide: true })).stdout.trim();
+    return (await run('git', args, { cwd: root, env: opts.env ?? process.env, maxBuffer: 256 * 1024 * 1024, windowsHide: true })).stdout.trim();
   } catch (err) {
     const said = String((err as { stderr?: string }).stderr ?? (err as Error).message).trim().split('\n')[0];
     throw new InitError(`git ${args[0]} failed: ${said}`);
@@ -30,8 +32,22 @@ export async function hasCommits(root: string): Promise<boolean> {
   return (await git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']).catch(() => '')) !== '';
 }
 
-export function gitAuthors(root: string, at?: string) {
-  return async (paths: string[]) => (await git(root, ['log', '--format=%ae', ...(at ? [at] : []), '--', ...paths])).split('\n').filter(Boolean);
+// One git log for every unit, over the last commits only: a log per unit, over the whole history, took a
+// process per unit and could outgrow the output buffer.
+export function gitAuthors(root: string, at?: string): AuthorsOf {
+  let commits: Promise<Array<{ email: string; files: Set<string> }>> | undefined;
+  return async (paths) => {
+    commits ??= git(root, ['log', '-z', '--no-renames', '--name-only', '--format=%x01%ae', `-n${HISTORY}`, ...(at ? [at] : [])]).then((out) =>
+      out
+        .split('\x01')
+        .slice(1)
+        .map((record) => {
+          const [email, ...files] = record.split('\0');
+          return { email: email!, files: new Set(files.map((f) => f.replace(/^\n/, '')).filter(Boolean)) };
+        }),
+    );
+    return (await commits).filter((c) => paths.some((p) => c.files.has(p))).map((c) => c.email);
+  };
 }
 
 // The remote's default branch, fetched, so the pull request targets what origin calls default rather

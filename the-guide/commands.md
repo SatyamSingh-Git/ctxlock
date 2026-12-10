@@ -39,7 +39,7 @@ The config holds only what ctxlock cannot work out by itself, each value with a 
 
 - **`harnesses`**, when the repository has files for only one of Claude Code and Codex.
 - **`lint.ignore`**, for folders of context files that are not the repository's own: `test`, `tests`, `__tests__`, `fixture`, `fixtures`, `spec`, `spikes`, `example`, `examples`, `vendor` and `third_party`.
-- **Owner suggestions**, commented out, for units `CODEOWNERS` does not cover. A suggestion is made only when one GitHub account made most of the unit's commits, and only from GitHub's noreply address (`<id>+<login>@users.noreply.github.com`), the one email that names an account. Uncomment the right ones.
+- **Owner suggestions**, commented out, for units `CODEOWNERS` does not cover. A suggestion is made only when one GitHub account made most of the unit's commits among the repository's last 1,000, and only from GitHub's noreply address (`<id>+<login>@users.noreply.github.com`), the one email that names an account. Uncomment the right ones.
 
 On the openai-agents-python repository:
 
