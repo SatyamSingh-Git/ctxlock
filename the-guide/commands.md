@@ -76,7 +76,7 @@ Offers the two files as one pull request instead, and leaves your checkout alone
 
 It stops with exit 2 if the default branch already has a `ctxlock.yaml`, or if `origin` already has a `ctxlock/onboarding` branch. A workflow already at `.github/workflows/ctxlock.yml` is left out of the commit and named in the description.
 
-With a GitHub `origin`, `gh` is pointed at that repository (`-R`), so in a fork's clone it cannot open the pull request on the upstream project. If `gh` is missing or fails, the branch is still pushed, and with a GitHub `origin` ctxlock prints a link to open the pull request, with exit 0. `--gh <path>` names the GitHub CLI to run; the default is `gh` on your PATH.
+With a GitHub `origin`, `gh` is pointed at that repository (`-R`), so in a fork's clone it cannot open the pull request on the upstream project. If `gh` is missing or fails, the branch is still pushed, ctxlock says why `gh` failed, and with a GitHub `origin` it prints a link to open the pull request, with exit 0. `--gh <path>` names the GitHub CLI to run; the default is `gh` on your PATH.
 
 ---
 

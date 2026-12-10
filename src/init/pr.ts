@@ -68,7 +68,7 @@ export async function openOnboarding(
   files: Record<string, string>,
   body: string,
   gh: string[],
-): Promise<{ url: string | null; opened: boolean }> {
+): Promise<{ url: string | null; ghError: string | null }> {
   const scratch = await mkdtemp(join(tmpdir(), 'ctxlock-init-'));
   try {
     const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') };
@@ -91,6 +91,9 @@ export async function openOnboarding(
   const [exe, ...pre] = /\.[cm]?js$/.test(gh[0]!) ? [process.execPath, ...gh] : gh;
   const args = ['pr', 'create', ...(repo ? ['-R', repo] : []), '--base', at.branch, '--head', BRANCH, '--title', TITLE, '--body-file', '-'];
   const r = spawnSync(exe!, [...pre, ...args], { cwd: root, input: body, encoding: 'utf8', windowsHide: true });
-  if (!r.error && r.status === 0) return { url: r.stdout.trim().split('\n').at(-1) || null, opened: true };
-  return { url: repo ? `https://github.com/${repo}/compare/${at.branch}...${BRANCH}?expand=1` : null, opened: false };
+  if (!r.error && r.status === 0) return { url: r.stdout.trim().split('\n').at(-1) || null, ghError: null };
+  return {
+    url: repo ? `https://github.com/${repo}/compare/${at.branch}...${BRANCH}?expand=1` : null,
+    ghError: (r.error?.message ?? r.stderr).trim().split('\n')[0] || `exit code ${r.status}`,
+  };
 }

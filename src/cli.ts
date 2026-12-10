@@ -437,9 +437,9 @@ export async function main(argv: string[], io: Io): Promise<number> {
           '',
           summary(scan.findings, 'markdown'),
         ].join('\n');
-        const { url, opened } = await openOnboarding(top, at, files, body, [opts.gh === undefined ? 'gh' : /[\\/]/.test(opts.gh) ? resolve(opts.gh) : opts.gh]);
-        if (opened) io.stdout(`Opened the onboarding pull request: ${url}\n`);
-        else io.stdout(`Branch ${BRANCH} pushed.${url ? ` Open the pull request: ${url}` : ''}\n`);
+        const { url, ghError } = await openOnboarding(top, at, files, body, [opts.gh === undefined ? 'gh' : /[\\/]/.test(opts.gh) ? resolve(opts.gh) : opts.gh]);
+        if (ghError === null) io.stdout(`Opened the onboarding pull request${url ? `: ${url}` : ''}\n`);
+        else io.stdout(`Branch ${BRANCH} pushed, but gh pr create failed: ${ghError}\n${url ? `Open the pull request: ${url}\n` : ''}`);
         return;
       }
       // GitHub reads workflows, and ctxlock its config, only at the top of the repository.

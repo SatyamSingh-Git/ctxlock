@@ -95,11 +95,24 @@ describe('ctxlock init --pr', { timeout: 60_000 }, () => {
 
     expect(gone.code).toBe(0);
     expect(gone.stdout).toContain('Branch ctxlock/onboarding pushed');
+    expect(gone.stdout).toContain('ENOENT');
     expect(refs(missing.origin)).toContain('refs/heads/ctxlock/onboarding');
 
     const failing = await withOrigin();
     writeFileSync(failing.scenario, '{"fail": true}');
-    expect((await cli('init', failing.dir, '--pr', '--gh', GH)).stdout).toContain('Branch ctxlock/onboarding pushed');
+    const failed = await cli('init', failing.dir, '--pr', '--gh', GH);
+    expect(failed.stdout).toContain('Branch ctxlock/onboarding pushed');
+    expect(failed.stdout).toContain('gh auth login');
+  });
+
+  it('a gh that succeeds without printing a URL is still an opened pull request, with no "null"', async () => {
+    const { dir, scenario } = await withOrigin();
+    writeFileSync(scenario, '{"quiet": true}');
+
+    const { stdout } = await cli('init', dir, '--pr', '--gh', GH);
+
+    expect(stdout).toContain('Opened the onboarding pull request');
+    expect(stdout).not.toContain('null');
   });
 
   it('a second run, or a base that already has ctxlock.yaml, is exit 2 and pushes nothing', async () => {
