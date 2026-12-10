@@ -243,6 +243,15 @@ describe('ctxlock init', () => {
     expect(config).toContain('owner: "@kim"   # from git log: 1 of 1 commits');
   });
 
+  it('a gitignored CLAUDE.local.md, only this machine has, decides nothing in the committed config', async () => {
+    const { dir } = await gitRepo([{ 'AGENTS.md': 'Use pnpm.\n', '.gitignore': 'CLAUDE.local.md\n' }]);
+    writeTree(dir, { 'CLAUDE.local.md': 'My own notes.\n' });
+
+    await cli('init', dir);
+
+    expect(readFileSync(join(dir, 'ctxlock.yaml'), 'utf8')).toContain('harnesses: [codex]');
+  });
+
   it('works in a repository with no commits yet', async () => {
     const { dir } = await gitRepo([]);
     writeTree(dir, { 'CLAUDE.md': 'Use pnpm.\n' });

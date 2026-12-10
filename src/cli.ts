@@ -442,9 +442,10 @@ export async function main(argv: string[], io: Io): Promise<number> {
         else io.stdout(`Branch ${BRANCH} pushed, but gh pr create failed: ${ghError}\n${url ? `Open the pull request: ${url}\n` : ''}`);
         return;
       }
-      // GitHub reads workflows, and ctxlock its config, only at the top of the repository.
+      // GitHub reads workflows, and ctxlock its config, only at the top of the repository. The config is
+      // committed, so this machine's gitignored files must not shape it.
       const at = top ?? root;
-      const scan = await scanRepo(fsReader(at));
+      const scan = await scanRepo(fsReader(at, { local: false }));
       const authors = top !== null && (await hasCommits(top)) ? gitAuthors(top) : null;
       const written = { 'ctxlock.yaml': await inferConfig(scan, authors, localDate()), [WORKFLOW_PATH]: WORKFLOW };
       for (const [path, text] of Object.entries(written)) {
