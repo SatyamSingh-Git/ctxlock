@@ -8,8 +8,6 @@ npx ctxlock check <folder-or-git-url> [--ref <branch-or-tag>] [--format text|jso
 
 It needs no `ctxlock.yaml`, no setup and no account.
 
-> **Not in 0.1.0.** `check` arrives with the next npm release. Until then, run it from a clone: `npm ci && npm run build && node dist/cli.js check <target>`.
-
 ## What it reads
 
 - **A git URL** (anything `git clone` accepts: `https://…`, `git@host:owner/repo`, `file://…`) is fetched into ctxlock's cache without a checkout. No file of the target is written to disk as a file, and nothing in it runs:
